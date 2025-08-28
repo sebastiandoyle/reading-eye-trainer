@@ -14,6 +14,8 @@ let lines = [];
 let currentIdx = 0; // index of the current middle line
 let wordsReadTotal = 0;
 let goal = 10;
+let goalIndex = 0;
+const PRESET_GOALS = [10, 25, 50, 75, 100];
 let isCalibrated = false;
 let isValidated = false;
 
@@ -125,6 +127,14 @@ function celebrateBurst() {
 	}
 }
 
+function nextGoal(currentGoal) {
+	const idx = PRESET_GOALS.indexOf(currentGoal);
+	if (idx >= 0 && idx < PRESET_GOALS.length - 1) return PRESET_GOALS[idx + 1];
+	if (idx === PRESET_GOALS.length - 1) return currentGoal + 50;
+	// If currentGoal not in presets (unexpected), keep adding 50
+	return currentGoal + 50;
+}
+
 function updateProgress(increment) {
 	wordsReadTotal += increment;
 	const progress = clamp((wordsReadTotal / goal) * 100, 0, 100);
@@ -133,8 +143,10 @@ function updateProgress(increment) {
 	elProgressGoal.textContent = '/ ' + String(goal);
 	if (wordsReadTotal >= goal) {
 		celebrateBurst();
-		goal += 5; // escalate target
+		goal = nextGoal(goal);
 		wordsReadTotal = 0; // reset for next cycle
+		elProgressGoal.textContent = '/ ' + String(goal);
+		elProgress.style.width = '0%';
 	}
 }
 
@@ -145,8 +157,28 @@ async function loadSource() {
 			return;
 		}
 		if (elSourceSelect.value === 'pride') {
-			const resp = await fetch('./Pride & Prejudice');
-			let txt = await resp.text();
+			// Try multiple encodings/aliases for the local file name
+			const candidates = [
+				'./Pride%20%26%20Prejudice',
+				'./Pride & Prejudice',
+				'./pride-and-prejudice.txt',
+				'./PrideAndPrejudice.txt',
+				'./Pride_and_Prejudice.txt'
+			];
+			let txt = null;
+			for (const url of candidates) {
+				try {
+					const resp = await fetch(url, { cache: 'no-store' });
+					if (resp.ok) { txt = await resp.text(); break; }
+				} catch (e) {
+					// continue to next candidate
+				}
+			}
+			if (!txt) {
+				alert('Could not load Pride & Prejudice file. Using demo text instead. You can rename the file to "pride-and-prejudice.txt" to avoid URL encoding issues.');
+				initContentWithText(SAMPLE_TEXT);
+				return;
+			}
 			// Start from PREFACE (case-insensitive) if present
 			txt = sliceFromMarker(txt, /(^|\n)\s*PREFACE\b[\s\S]*/i);
 			initContentWithText(txt);
@@ -154,6 +186,8 @@ async function loadSource() {
 		}
 	} catch (e) {
 		console.error('Failed to load source', e);
+		alert('Failed to load selected source. Falling back to demo text.');
+		initContentWithText(SAMPLE_TEXT);
 	}
 }
 
@@ -165,10 +199,13 @@ function initContentWithText(text) {
 	renderLine(elBot, lines[1] || '');
 	lastSeenIndex.set(elMid, -1);
 	lockedWordIndex = -1;
-	// Reset progress counts visual only
+	// Reset progress counts and goals
+	wordsReadTotal = 0;
+	goal = PRESET_GOALS[0];
+	goalIndex = 0;
 	elProgress.style.width = '0%';
 	elProgressCount.textContent = '0';
-	goal = 10; // reset escalating goals
+	elProgressGoal.textContent = '/ ' + String(goal);
 }
 
 function initContent() { initContentWithText(SAMPLE_TEXT); }
@@ -348,13 +385,19 @@ function morphCursorToWord(idx) {
 	const spans = Array.from(elMid.querySelectorAll('.word'));
 	if (idx < 0 || idx >= spans.length) { elGaze.classList.remove('word-lock'); return; }
 	const w = spans[idx];
-	const r = w.getBoundingClientRect();
+	// Compute rect relative to the middle line to avoid transform race/glitches
+	const rMid = elMid.getBoundingClientRect();
+	const left = rMid.left + w.offsetLeft;
+	const width = Math.max(1, w.offsetWidth);
+	const top = rMid.top;
+	const height = rMid.height;
+	const target = { left, top, width, height };
 	elGaze.classList.add('word-lock');
-	elGaze.style.left = (r.left + r.width/2) + 'px';
-	elGaze.style.top = (r.top + r.height/2) + 'px';
-	elGaze.style.width = Math.max(24, r.width + 8) + 'px';
-	elGaze.style.height = Math.max(24, r.height + 6) + 'px';
-	elGaze.style.borderRadius = Math.min(22, (r.height + 6)/2) + 'px';
+	elGaze.style.left = (target.left + target.width/2) + 'px';
+	elGaze.style.top = (target.top + target.height/2) + 'px';
+	elGaze.style.width = Math.max(24, target.width + 8) + 'px';
+	elGaze.style.height = Math.max(24, target.height + 6) + 'px';
+	elGaze.style.borderRadius = Math.min(22, (target.height + 6)/2) + 'px';
 }
 
 function morphCursorToRect(r) {
