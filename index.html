@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Reading Eye Movements</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+	<div id="app">
+		<header class="topbar">
+			<h1>Reading Trainer</h1>
+		</header>
+
+		<section class="progress-wrapper">
+			<div id="progress-bar-container">
+				<div id="progress-bar"></div>
+			</div>
+			<div class="progress-meta">
+				<span id="progress-count">0</span>
+				<span id="progress-goal">/ 10</span>
+			</div>
+		</section>
+
+		<section class="source-controls">
+			<label for="source-select">Text source:</label>
+			<select id="source-select">
+				<option value="demo" selected>Built-in demo</option>
+				<option value="pride">Pride &amp; Prejudice</option>
+			</select>
+			<button id="load-source" class="secondary">Load</button>
+		</section>
+
+		<section id="calibration-overlay" class="calibration-overlay hidden">
+			<div class="calibration-card">
+				<div class="calib-toolbar">
+					<h2>Calibrate your gaze</h2>
+					<p id="calib-instructions">Look at the dot and click it 5 times while keeping your eyes on it.</p>
+					<div class="calib-status">
+						<span><strong>Phase:</strong> <span id="calib-phase">Train</span></span>
+						<span>•</span>
+						<span><strong>Dot:</strong> <span id="calib-progress">1/9</span></span>
+						<span>•</span>
+						<span><strong>Clicks:</strong> <span id="calib-clicks">0/5</span></span>
+					</div>
+					<div class="calib-actions">
+						<button id="start-validation" class="primary hidden">Start validation</button>
+						<button id="continue-anyway" class="primary hidden">Continue anyway</button>
+						<button id="restart-calibration" class="secondary">Restart</button>
+						<button id="skip-calibration" class="secondary">Skip</button>
+					</div>
+					<div id="validation-result" class="validation-result hidden"></div>
+				</div>
+				<div id="calibration-area" class="calibration-area"></div>
+			</div>
+		</section>
+
+		<main id="reader" class="reader">
+			<div id="text-container" class="text-container">
+				<div id="lines-wrapper" class="lines-wrapper">
+					<div id="line-top" class="line line-top" aria-live="polite"></div>
+					<div id="line-middle" class="line line-middle" aria-live="polite"></div>
+					<div id="line-bottom" class="line line-bottom" aria-live="polite"></div>
+				</div>
+			</div>
+		</main>
+	</div>
+
+	<div id="gaze-cursor" class="gaze-cursor" aria-hidden="true"></div>
+	<div id="celebrate-container" class="celebrate-container" aria-hidden="true"></div>
+
+	<script src="https://webgazer.cs.brown.edu/webgazer.js"></script>
+	<script src="./script.js"></script>
+</body>
+</html>
