@@ -2,6 +2,9 @@
 html, body { height: 100%; }
 body { margin: 0; font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, 'Apple Color Emoji', 'Segoe UI Emoji'; color: #0f172a; background: #f8fafc; }
 
+/* Hide mouse cursor when reading is active */
+.hide-cursor, .hide-cursor * { cursor: none !important; }
+
 /* Top-level UI */
 .topbar { position: sticky; top: 0; background: #0f172a; color: #fff; padding: 12px 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 10; }
 .topbar h1 { font-size: 18px; margin: 0; font-weight: 600; }
@@ -20,15 +23,19 @@ button.secondary { background: transparent; border: 1px solid #cbd5e1; padding: 
 .lines-wrapper { position: absolute; left: 20px; right: 20px; top: 18px; transition: transform 220ms ease; }
 
 .line { font-size: 28px; line-height: 1.6; white-space: nowrap; overflow: hidden; height: calc(1em * 1.6); }
-.line-top { opacity: 0.35; }
-.line-middle { opacity: 0.9; }
-.line-bottom { opacity: 0.6; }
+/* Use color instead of opacity so focused words can be full black even on bottom line */
+.line-top { color: #94a3b8; }
+.line-middle { color: #0f172a; }
+.line-bottom { color: #64748b; }
 .word { padding: 0 2px; transition: color 180ms ease, text-shadow 180ms ease, opacity 180ms ease; }
+.word .seg-a, .word .seg-b { display: inline; }
 /* Read words now fade to a soft grey, like the previous line */
 .word.glow { color: #64748b; text-shadow: none; opacity: 0.45; }
+/* Focus cluster: bold current target half (first half of letters) and next two words' first halves */
+.word.focus .seg-a { font-weight: 700; color: #0f172a; opacity: 1; text-shadow: none; }
 .word.next-cue { text-shadow: 0 0 10px rgba(14,165,233,0.7); }
 
-/* Gaze cursor */
+/* Gaze cursor (not used for cluster now) */
 .gaze-cursor { position: fixed; left: 0; top: 0; width: 24px; height: 24px; border-radius: 9999px; background: rgba(59,130,246,0.25); border: 2px solid rgba(59,130,246,0.5); transform: translate(-50%, -50%); pointer-events: none; display: none; z-index: 1000; transition: left 120ms ease, top 120ms ease, width 120ms ease, height 120ms ease, border-radius 120ms ease, background-color 120ms ease, border-color 120ms ease; }
 .gaze-cursor.word-lock { background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.75); }
 

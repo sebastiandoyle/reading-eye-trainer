@@ -39,6 +39,7 @@ const elCelebrate = document.getElementById('celebrate-container');
 const elLinesWrapper = document.getElementById('lines-wrapper');
 const elSourceSelect = document.getElementById('source-select');
 const elLoadSource = document.getElementById('load-source');
+// const elBody = document.body; // no longer used to hide the OS cursor
 
 // Calibration overlay
 const elCalOverlay = document.getElementById('calibration-overlay');
@@ -76,7 +77,17 @@ function renderLine(el, text) {
 		const span = document.createElement('span');
 		span.className = 'word';
 		span.dataset.index = String(idx);
-		span.textContent = w + (idx < words.length - 1 ? ' ' : '');
+		const half = Math.ceil(w.length / 2);
+		const a = w.slice(0, half);
+		const b = w.slice(half);
+		const segA = document.createElement('span');
+		segA.className = 'seg-a';
+		segA.textContent = a;
+		const segB = document.createElement('span');
+		segB.className = 'seg-b';
+		segB.textContent = b + (idx < words.length - 1 ? ' ' : '');
+		span.appendChild(segA);
+		span.appendChild(segB);
 		el.appendChild(span);
 	});
 }
@@ -170,18 +181,20 @@ async function loadSource() {
 				try {
 					const resp = await fetch(url, { cache: 'no-store' });
 					if (resp.ok) { txt = await resp.text(); break; }
-				} catch (e) {
-					// continue to next candidate
-				}
+				} catch (e) { /* try next */ }
 			}
 			if (!txt) {
-				alert('Could not load Pride & Prejudice file. Using demo text instead. You can rename the file to "pride-and-prejudice.txt" to avoid URL encoding issues.');
+				alert('Could not load Pride & Prejudice file. Using demo text instead.');
 				initContentWithText(SAMPLE_TEXT);
 				return;
 			}
-			// Start from PREFACE (case-insensitive) if present
-			txt = sliceFromMarker(txt, /(^|\n)\s*PREFACE\b[\s\S]*/i);
-			initContentWithText(txt);
+			// Prefer to start from the famous opening line; fallback to PREFACE; else full text
+			let sliced = sliceFromMarker(txt, /It\s+is\s+a\s+truth\s+universally\s+acknowledged[\s\S]*/i);
+			if (sliced === txt) {
+				// If opening line not found, try PREFACE
+				sliced = sliceFromMarker(txt, /(^|\n)\s*PREFACE\b[\s\S]*/i);
+			}
+			initContentWithText(sliced);
 			return;
 		}
 	} catch (e) {
@@ -375,46 +388,42 @@ function initWebGazer() {
 	webgazer.showVideoPreview(false);
 }
 
-function tick() { gazeLoop(); requestAnimationFrame(tick); }
+function tick() { gazeLoop(); ensureShiftIfAtLineEnd(); requestAnimationFrame(tick); }
 
 let lastShiftAt = 0;
 const SHIFT_COOLDOWN_MS = 350;
 let isShifting = false;
 
-function morphCursorToWord(idx) {
-	const spans = Array.from(elMid.querySelectorAll('.word'));
-	if (idx < 0 || idx >= spans.length) { elGaze.classList.remove('word-lock'); return; }
-	const w = spans[idx];
-	// Compute rect relative to the middle line to avoid transform race/glitches
-	const rMid = elMid.getBoundingClientRect();
-	const left = rMid.left + w.offsetLeft;
-	const width = Math.max(1, w.offsetWidth);
-	const top = rMid.top;
-	const height = rMid.height;
-	const target = { left, top, width, height };
-	elGaze.classList.add('word-lock');
-	elGaze.style.left = (target.left + target.width/2) + 'px';
-	elGaze.style.top = (target.top + target.height/2) + 'px';
-	elGaze.style.width = Math.max(24, target.width + 8) + 'px';
-	elGaze.style.height = Math.max(24, target.height + 6) + 'px';
-	elGaze.style.borderRadius = Math.min(22, (target.height + 6)/2) + 'px';
+function clearFocusCluster() {
+	Array.from(elMid.querySelectorAll('.word.focus')).forEach(s => s.classList.remove('focus'));
+	Array.from(elBot.querySelectorAll('.word.focus')).forEach(s => s.classList.remove('focus'));
 }
 
-function morphCursorToRect(r) {
-	elGaze.classList.add('word-lock');
-	elGaze.style.left = (r.left + r.width/2) + 'px';
-	elGaze.style.top = (r.top + r.height/2) + 'px';
-	elGaze.style.width = Math.max(24, r.width + 8) + 'px';
-	elGaze.style.height = Math.max(24, r.height + 6) + 'px';
-	elGaze.style.borderRadius = Math.min(22, (r.height + 6)/2) + 'px';
+function applyFocusCluster(startIdx) {
+	clearFocusCluster();
+	const midSpans = Array.from(elMid.querySelectorAll('.word'));
+	const botSpans = Array.from(elBot.querySelectorAll('.word'));
+	const endExclusive = startIdx + 3;
+	for (let i = startIdx; i < Math.min(midSpans.length, endExclusive); i++) {
+		midSpans[i].classList.add('focus');
+	}
+	const overflow = endExclusive - midSpans.length;
+	if (overflow > 0) {
+		for (let j = 0; j < Math.min(overflow, botSpans.length); j++) {
+			botSpans[j].classList.add('focus');
+		}
+	}
 }
+
+function morphCursorToWord(idx) {
+	// No longer morph a bubble; we use bold focus cluster. Keep minimal indicator when not locked.
+	elGaze.classList.remove('word-lock');
+}
+
+function morphCursorToRect(r) { /* no-op for focus cluster */ }
 
 function morphCursorToNextOf(lockIdx) {
-	const spans = Array.from(elMid.querySelectorAll('.word'));
-	if (!spans.length) { elGaze.classList.remove('word-lock'); return; }
-	let targetIdx = lockIdx + 1;
-	if (targetIdx >= spans.length) targetIdx = spans.length - 1; // if no next, stay on last
-	morphCursorToWord(targetIdx);
+	applyFocusCluster(lockIdx + 1);
 }
 
 function startSmoothShift() {
@@ -422,16 +431,11 @@ function startSmoothShift() {
 	isShifting = true;
 	lastShiftAt = performance.now();
 	const lineHeight = elMid.getBoundingClientRect().height;
-	// Animate cursor to where the first word of the bottom line will end up after the shift
-	const bottomSpans = Array.from(elBot.querySelectorAll('.word'));
-	if (bottomSpans.length) {
-		const r = bottomSpans[0].getBoundingClientRect();
-		const targetRect = { left: r.left, top: r.top - lineHeight, width: r.width, height: r.height };
-		morphCursorToRect(targetRect);
-	}
-	// Animate lines up
+	// For focus cluster, we don't need to pre-morph a bubble; just animate lines
 	elLinesWrapper.style.transform = `translateY(-${lineHeight}px)`;
-	setTimeout(() => {
+
+	const finalize = () => {
+		elLinesWrapper.removeEventListener('transitionend', finalize);
 		elLinesWrapper.style.transform = 'translateY(0px)';
 		currentIdx += 1;
 		renderLine(elTop, lines[currentIdx - 1] || '');
@@ -441,9 +445,11 @@ function startSmoothShift() {
 		highlightUpToIndex(elMid, -1);
 		lockedWordIndex = 0;
 		lastLockTime = performance.now();
-		morphCursorToNextOf(lockedWordIndex);
+		applyFocusCluster(lockedWordIndex + 1);
 		isShifting = false;
-	}, 220);
+	};
+	elLinesWrapper.addEventListener('transitionend', finalize, { once: true });
+	setTimeout(() => { if (isShifting) finalize(); }, 320);
 }
 
 function gazeLoop() {
@@ -452,15 +458,8 @@ function gazeLoop() {
 	if (!smoothed) return;
 	if (correction) { const corrected = applyCorrection(smoothed); smoothed = corrected || smoothed; }
 
-	if (lockedWordIndex < 0) {
-		elGaze.style.width = '24px';
-		elGaze.style.height = '24px';
-		elGaze.style.borderRadius = '9999px';
-		elGaze.classList.remove('word-lock');
-		elGaze.style.left = smoothed.x + 'px';
-		elGaze.style.top = smoothed.y + 'px';
-	}
-	elGaze.style.display = 'block';
+	// We no longer render the visual gaze cursor; hide it
+	elGaze.style.display = 'none';
 
 	if (!isValidated && !isCalibrated) return;
 
@@ -491,13 +490,23 @@ function gazeLoop() {
 	// At last word: start smooth shift immediately
 	morphCursorToNextOf(lockedWordIndex);
 	startSmoothShift();
+
+	return;
 }
 
-window.addEventListener('load', () => { initContent(); initWebGazer(); startCalibration(); requestAnimationFrame(tick); });
+// Extra guard: if we're locked on the last word but somehow didn't shift yet, trigger it
+function ensureShiftIfAtLineEnd() {
+	if (isShifting) return;
+	const spans = Array.from(elMid.querySelectorAll('.word'));
+	if (!spans.length) return;
+	if (lockedWordIndex >= spans.length - 1) startSmoothShift();
+}
 
-elSkipCal.addEventListener('click', () => { elCalOverlay.classList.add('hidden'); isCalibrated = true; isValidated = true; });
+window.addEventListener('load', () => { initContent(); initWebGazer(); startCalibration(); elGaze.style.display = 'none'; requestAnimationFrame(tick); });
 
-elRestartCal.addEventListener('click', () => { startCalibration(); });
+elSkipCal.addEventListener('click', () => { elCalOverlay.classList.add('hidden'); isCalibrated = true; isValidated = true; /* keep OS cursor visible */ });
+
+elRestartCal.addEventListener('click', () => { /* keep OS cursor visible */ startCalibration(); });
 
 elStartValidation.addEventListener('click', () => {
 	validateOnce((meanErrPx) => {
@@ -510,11 +519,11 @@ elStartValidation.addEventListener('click', () => {
 			? `Validation mean error: ${Math.round(meanErrPx)} px (threshold ${Math.round(threshold)} px) — ${good ? 'OK' : 'Try again or Continue anyway'}`
 			: 'Validation failed: no gaze captured. Try again or Restart.';
 		elContinueAnyway.classList.toggle('hidden', !isFinite(meanErrPx) ? false : good);
-		if (good) { isCalibrated = true; isValidated = true; elCalOverlay.classList.add('hidden'); }
+		if (good) { isCalibrated = true; isValidated = true; elCalOverlay.classList.add('hidden'); /* keep OS cursor visible */ }
 	});
 });
 
-elContinueAnyway.addEventListener('click', () => { isCalibrated = true; isValidated = true; elCalOverlay.classList.add('hidden'); });
+elContinueAnyway.addEventListener('click', () => { isCalibrated = true; isValidated = true; elCalOverlay.classList.add('hidden'); /* keep OS cursor visible */ });
 
 elLoadSource.addEventListener('click', () => { loadSource(); });
 
