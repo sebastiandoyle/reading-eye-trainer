@@ -1,27 +1,47 @@
-# Reading Trainer (WebGazer + Three-Line Reader)
+# Reading Eye Trainer
 
-## Run locally
+A speed reading app that uses your webcam to track where you're looking and auto-scrolls the text to match. WebGazer-powered eye tracking, three-line focus window, and celebratory particle effects when you hit reading milestones.
 
-1. Start a local server:
-   ```bash
-   python3 -m http.server 5500
-   ```
-2. Open in your browser:
-   - http://localhost:5500/
-3. Allow camera access when prompted.
-4. Click the red calibration dots while looking at them, or press Skip.
+## Features
 
-## Deploy to Vercel
+- **Webcam eye tracking** via WebGazer.js (~160ms smoothing)
+- **9-point calibration** with skip option for returning users
+- **Three-line reader** — highlights the active line, dims the rest
+- **Auto-scroll** — text advances when your gaze reaches the end of a line
+- **Progress bar** with escalating milestone goals
+- **Particle celebrations** when you hit reading targets
+- **Built-in text** — comes loaded with Pride & Prejudice
 
-This is a static site. You can deploy the folder directly.
+## Tech Stack
 
-- Using CLI:
-  ```bash
-  vercel --prod
-  ```
+- Vanilla JavaScript
+- WebGazer.js (eye tracking)
+- HTML5 Canvas (particles)
+- CSS transitions (line highlighting)
 
-## Notes
+## Getting Started
 
-- Eye tracking uses WebGazer (webgazer.cs.brown.edu).
-- Gaze is smoothed over ~160ms; calibration overlay provides 9-point clicks.
-- Middle line highlights progressively; when finished and gaze moves to the start of the next line, lines shift up. A progress bar increments with escalating goals and triggers celebratory particles.
+```bash
+git clone https://github.com/sebastiandoyle/reading-eye-trainer.git
+cd reading-eye-trainer
+python3 -m http.server 5500
+open http://localhost:5500
+```
+
+Allow camera access when prompted. Click the calibration dots while looking at them, or press Skip.
+
+## Deploy
+
+```bash
+vercel --prod
+```
+
+Static site — no build step required.
+
+## How It Works
+
+WebGazer runs a face-tracking model in the browser to estimate gaze position. The reader highlights the middle of three visible lines. When the eye tracker detects your gaze moving to the start of the next line, the text shifts up. It's not perfect — but it's surprisingly usable after calibration.
+
+## License
+
+MIT
